@@ -63,20 +63,20 @@ class CttvAppTest {
     }
 
     @Test
-    fun televisionOpensVietnamAndBackReturnsHome() {
+    fun televisionOpensCoban66AndBackReturnsHome() {
         showApp()
         pressRemoteKey(Key.DirectionCenter)
-        compose.onNodeWithTag("country-Vietnam").assertIsFocused()
+        compose.onNodeWithTag("source-coban66").assertIsFocused()
         compose.onNodeWithTag("channel-vtv1").assertIsDisplayed()
         compose.onAllNodesWithTag("home-screen").assertCountEquals(0)
         pressBack()
         compose.onNodeWithTag("home-Television").assertIsFocused()
         pressRemoteKey(Key.DirectionCenter)
-        compose.onNodeWithTag("country-Vietnam").assertIsFocused()
+        compose.onNodeWithTag("source-coban66").assertIsFocused()
     }
 
     @Test
-    fun backFromPlayerReturnsToVietnamBeforeHome() {
+    fun backFromPlayerReturnsToCatalogBeforeHome() {
         showApp()
         pressRemoteKey(Key.DirectionCenter)
         pressRemoteKey(Key.DirectionCenter)
@@ -94,7 +94,9 @@ class CttvAppTest {
     private fun showApp() {
         val channel = Channel("vtv1", "VTV1", null, listOf("Vietnam"), listOf(Stream(video.url)))
         compose.setContent {
-            CttvTheme { CttvApp { TelevisionScreen(CatalogState(listOf(channel), false)) {} } }
+            CttvTheme {
+                CttvApp { TelevisionScreen(CatalogState(listOf(channel), false), onRefresh = {}, onSourceSelect = {}) }
+            }
         }
     }
 

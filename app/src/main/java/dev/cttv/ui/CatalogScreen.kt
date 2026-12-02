@@ -1,6 +1,7 @@
 package dev.cttv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,10 +21,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
@@ -49,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,11 +68,16 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import dev.cttv.CatalogState
 import dev.cttv.data.Channel
+import dev.cttv.data.ChannelSource
 import dev.cttv.data.matching
 import kotlinx.coroutines.launch
 
 @Composable
-fun TelevisionScreen(state: CatalogState, onRefresh: () -> Unit) {
+fun TelevisionScreen(
+    state: CatalogState,
+    onRefresh: () -> Unit,
+    onSourceSelect: (ChannelSource) -> Unit,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     var playingId by rememberSaveable { mutableStateOf<String?>(null) }
     var lastPlayedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -89,6 +98,7 @@ fun TelevisionScreen(state: CatalogState, onRefresh: () -> Unit) {
             },
             onRefresh = onRefresh,
             onSelect = { lastPlayedId = it.id; playingId = it.id },
+            onSourceSelect = onSourceSelect,
             gridState = gridState,
             restoreChannelId = lastPlayedId,
         )
@@ -102,6 +112,7 @@ fun CatalogScreen(
     onQueryChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onSelect: (Channel) -> Unit,
+    onSourceSelect: (ChannelSource) -> Unit,
     gridState: LazyGridState = rememberLazyGridState(),
     restoreChannelId: String? = null,
 ) {
@@ -125,20 +136,27 @@ fun CatalogScreen(
                 Spacer(Modifier.width(10.dp))
                 Text("CTTV", fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             }
-            Text("TRUYỀN HÌNH VIỆT NAM", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
             Spacer(Modifier.height(30.dp))
-            Text("QUỐC GIA", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+            Text("NGUỒN KÊNH", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
             Spacer(Modifier.height(10.dp))
-            CountryButton(
-                "Vietnam", state.channels.size, selected = true,
-                modifier = Modifier.testTag("country-Vietnam").focusRequester(initialFocus)
-                    .focusProperties { right = if (channels.isEmpty()) FocusRequester.Default else gridFocus },
+            Column(
+                Modifier.focusRestorer(initialFocus).focusGroup().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (channels.isNotEmpty()) gridFocus.requestFocus()
+                for (source in ChannelSource.entries) {
+                    val isSelected = source == state.source
+                    val modifier = Modifier.testTag("source-${source.label}")
+                    SourceButton(
+                        source.label, if (isSelected) state.channels.size else null, isSelected,
+                        modifier = if (isSelected) modifier.focusRequester(initialFocus).focusProperties {
+                            right = if (channels.isEmpty()) FocusRequester.Default else gridFocus
+                        } else modifier,
+                    ) {
+                        if (!isSelected) onSourceSelect(source)
+                        else if (channels.isNotEmpty()) gridFocus.requestFocus()
+                    }
+                }
             }
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.height(12.dp))
-            Text("Nguồn kênh · iptv-org", color = Muted, fontSize = 9.sp)
         }
 
         Column(Modifier.weight(1f).padding(start = 28.dp, end = 28.dp, top = 28.dp)) {
@@ -150,7 +168,7 @@ fun CatalogScreen(
                 Text("LIVE", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(10.dp))
-            Text("Vietnam", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(state.source.country ?: state.source.label, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
             Text(
                 if (state.channels.isEmpty()) "Chọn một kênh. Khám phá một góc thế giới."
@@ -184,7 +202,7 @@ fun CatalogScreen(
             Spacer(Modifier.height(16.dp))
             when {
                 state.channels.isEmpty() && state.refreshing -> EmptyCatalog(
-                    "Đang tải kênh Việt Nam…", "Đang tải danh sách kênh từ iptv-org.", loading = true,
+                    "Đang tải danh sách kênh…", "Nguồn ${state.source.label}", loading = true,
                 )
                 state.channels.isEmpty() -> EmptyCatalog("Chưa tải được kênh", "Chọn Cập nhật để thử lại.")
                 channels.isEmpty() -> EmptyCatalog("Không tìm thấy kênh", "Thử tìm bằng tên khác.")
@@ -212,25 +230,26 @@ fun CatalogScreen(
 }
 
 @Composable
-private fun CountryButton(
-    name: String, count: Int, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit,
+private fun SourceButton(
+    name: String, count: Int?, isSelected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit,
 ) {
     val pointerFocus = remember { FocusRequester() }
     Button(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(38.dp).focusRequester(pointerFocus)
+            .semantics { selected = isSelected }
             .pointerInput(onClick) { detectTapGestures { pointerFocus.requestFocus(); onClick() } },
         contentPadding = PaddingValues(horizontal = 10.dp),
         colors = ButtonDefaults.colors(
-            containerColor = if (selected) Color(0xFF34302C) else Color.Transparent,
-            contentColor = if (selected) Accent else Muted,
+            containerColor = if (isSelected) Color(0xFF34302C) else Color.Transparent,
+            contentColor = if (isSelected) Accent else Muted,
             focusedContainerColor = Accent, focusedContentColor = Background,
         ),
         shape = ButtonDefaults.shape(shape = RoundedCornerShape(8.dp)),
         scale = ButtonDefaults.scale(focusedScale = 1.02f),
     ) {
         Text(name, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Text(count.toString(), fontSize = 9.sp)
+        if (count != null) Text(count.toString(), fontSize = 9.sp)
     }
 }
 

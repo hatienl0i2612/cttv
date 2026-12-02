@@ -7,10 +7,10 @@ Mở app, chọn Truyền hình để xem các kênh Việt Nam hoặc Bóng đ�
 
 ## Chức năng
 
-- Tải toàn bộ kênh và nguồn phát trực tiếp từ [file nguồn Việt Nam của iptv-org](https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/vn.m3u).
+- Tải kênh từ [danh sách Việt Nam của iptv-org](https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/vn.m3u) và playlist coban66.
 - Tìm tên kênh, hiển thị logo và xem toàn màn hình; các kênh có tên bắt đầu bằng VTV được xếp trước.
 - Mở app có hai lựa chọn: **Truyền hình** và **Bóng đá**, mặc định focus Truyền hình.
-- Chọn Truyền hình mới tải danh sách và tự focus vào Việt Nam; OK hoặc phím phải đưa focus vào danh sách kênh.
+- Chọn Truyền hình để tải danh sách từ nguồn mặc định **coban66** ở đầu thanh bên trái. Bấm OK hoặc phím phải để vào danh sách kênh.
 - Bóng đá tải toàn bộ danh sách trận từ Gavang, ưu tiên trận trực tiếp; hiển thị đội, giải, tỷ số và giờ Việt Nam.
 - Chọn trận để tải BLV, chọn BLV để phát HLS. Những BLV chưa có nguồn HLS được ghi rõ, không dùng video mặc định thay cho trận.
 - Back đi từ video bóng đá → danh sách BLV → danh sách trận → màn hình chọn mục, giữ focus tại lựa chọn vừa xem.
@@ -18,7 +18,7 @@ Mở app, chọn Truyền hình để xem các kênh Việt Nam hoặc Bóng đ�
 - Quay lại danh sách ở vị trí và kênh vừa xem.
 - Gom mục trùng ID, giữ các URL phát theo thứ tự trong file nguồn; tự thử nguồn tiếp theo khi một nguồn bị lỗi.
 - Giữ User-Agent/Referer/Origin được khai báo trong playlist để phát những kênh yêu cầu chúng.
-- Lưu danh sách Việt Nam trong cache riêng, hiển thị ở lần mở sau và cập nhật qua mạng. Cache chỉ chứa danh sách, không chứa video.
+- Lưu danh sách từng nguồn trong cache riêng, hiển thị ở lần mở sau và cập nhật qua mạng. Cache chỉ chứa danh sách kênh.
 - Giải phóng player khi app đi vào nền hoặc rời màn hình xem.
 - Thông tin kênh tự ẩn sau 3 giây; bấm remote để hiện lại cùng thanh điều khiển.
 
@@ -34,8 +34,8 @@ nguồn ngừng hoạt động và giới hạn vùng của nhà phát sóng v�
 Phần lớn giao thức phát phổ biến HLS/DASH và các file HTTP/HTTPS được Media3 hỗ trợ.
 Các nguồn RTMP/SRT/MMSH vẫn xuất hiện trong danh sách nhưng được ghi rõ là chưa hỗ trợ phát.
 Phiên bản này chưa có iOS, EPG/lịch chương trình, ghi hình hoặc giải mã phần mềm bổ sung.
-Danh sách lấy từ file `streams/vn.m3u` của iptv-org, hiển thị trong mục Vietnam.
-Chọn Cập nhật để tải lại file nguồn mới nhất từ GitHub.
+Truyền hình mở với playlist **coban66** từ Dropbox. Chọn **iptv-org** ở thanh bên trái để xem danh sách kênh Việt Nam của nguồn này.
+Chọn Cập nhật để tải lại danh sách của nguồn đang chọn.
 File nguồn có thể thiếu logo; khi đó app hiển thị chữ viết tắt của tên kênh.
 
 ## Mở project
@@ -129,7 +129,7 @@ ANDROID_SERIAL=<serial> ./gradlew :app:connectedDebugAndroidTest \
 Unit tests kiểm tra parser, header, URL hợp lệ, bộ lọc và cache khi lỗi mạng/dữ liệu.
 UI tests kiểm tra màn hình chọn mục, remote, focus khi quay lại, bộ lọc, phát video, nguồn dự phòng và màn hình lỗi.
 Kiểm thử bóng đá kiểm tra cấu hình API động, danh sách trận/BLV, chọn đúng HLS, header phát, lỗi nguồn và hủy tải khi Back.
-Có kiểm thử đi từ Việt Nam đến danh sách kênh, phát video và quay lại chỉ bằng bốn phím hướng, OK và Back.
+Có kiểm thử đi từ nguồn coban66 đến danh sách kênh, phát video và quay lại chỉ bằng bốn phím hướng, OK và Back.
 Video kiểm thử là mẫu hình/mẫu âm thanh được tạo bằng FFmpeg, chỉ nằm trong APK kiểm thử.
 
 Máy ảo kiểm tra là Android thông thường với màn hình ngang, chưa thay thế kiểm tra trên Mi TV ARM 32-bit.
@@ -153,7 +153,7 @@ Không cần sửa màn hình chọn trận, chọn BLV hoặc player. Nút Cậ
 
 ## Nguồn
 
-Truyền hình đọc danh sách URL công khai từ [iptv-org/iptv](https://github.com/iptv-org/iptv).
+Truyền hình đọc danh sách URL từ [iptv-org/iptv](https://github.com/iptv-org/iptv) và playlist coban66 trên Dropbox.
 Bóng đá đọc API công khai mà [Gavang](https://gavang33.uk/) dùng cho website.
 Video phát trực tiếp từ nhà cung cấp nguồn; dữ liệu có thể thay đổi độc lập với app.
 Một số nguồn dùng HTTP nên app cho phép cleartext traffic để phát những nguồn này.

@@ -2,6 +2,7 @@ package dev.cttv.ui
 
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -10,9 +11,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -20,6 +24,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.cttv.CatalogState
 import dev.cttv.data.Channel
+import dev.cttv.data.ChannelSource
 import dev.cttv.data.Stream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,12 +42,12 @@ class CatalogScreenTest {
     )
 
     @Test
-    fun startsWithVietnamFocusedEvenBeforeChannelsLoad() {
+    fun startsWithCoban66FocusedEvenBeforeChannelsLoad() {
         val state = mutableStateOf(CatalogState())
-        compose.setContent { CttvTheme { TelevisionScreen(state.value) {} } }
-        compose.onNodeWithTag("country-Vietnam").assertIsFocused()
+        compose.setContent { CttvTheme { TelevisionScreen(state.value, onRefresh = {}, onSourceSelect = {}) } }
+        compose.onNodeWithTag("source-coban66").assertIsFocused()
         compose.runOnIdle { state.value = CatalogState(channels, false) }
-        compose.onNodeWithTag("country-Vietnam").assertIsFocused()
+        compose.onNodeWithTag("source-coban66").assertIsFocused()
         compose.onNodeWithTag("channel-vtv1").assertIsDisplayed()
         pressRemoteKey(Key.DirectionRight)
         compose.onNodeWithTag("channel-vtv1").assertIsFocused()
@@ -51,14 +56,42 @@ class CatalogScreenTest {
     }
 
     @Test
-    fun countryMenuOnlyShowsVietnam() {
+    fun sidebarSwitchesBetweenCoban66AndIptvOrg() {
+        val iptvOrg = CatalogState(channels, refreshing = false, source = ChannelSource.IptvOrg)
+        val coban66 = CatalogState(
+            channels = listOf(Channel("sport", "Sport", null, listOf("KÊNH THỂ THAO"), listOf(Stream("https://example.com/sport.m3u8")))),
+            refreshing = false,
+        )
         compose.setContent {
-            CttvTheme { CatalogScreen(CatalogState(channels, false), "", {}, {}, {}) }
+            var catalog by remember { mutableStateOf(coban66) }
+            CttvTheme {
+                key(catalog.source) {
+                    TelevisionScreen(
+                        catalog,
+                        onRefresh = {},
+                        onSourceSelect = { catalog = if (it == ChannelSource.Coban66) coban66 else iptvOrg },
+                    )
+                }
+            }
         }
-        compose.onNodeWithTag("country-Vietnam").assertIsDisplayed()
-        for (country in listOf("all", "United States", "China", "South Korea", "Japan")) {
-            compose.onAllNodesWithTag("country-$country").assertCountEquals(0)
-        }
+        compose.onNodeWithText("NGUỒN KÊNH").assertIsDisplayed()
+        compose.onNodeWithText("iptv-org").assertIsDisplayed()
+        compose.onNodeWithTag("source-coban66").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithTag("source-iptv-org").assertIsNotSelected()
+        compose.onNodeWithTag("country-Vietnam").assertDoesNotExist()
+
+        pressRemoteKey(Key.DirectionDown)
+        compose.onNodeWithTag("source-iptv-org").assertIsFocused().assertIsNotSelected()
+        pressRemoteKey(Key.DirectionCenter)
+        compose.onNodeWithTag("source-iptv-org").assertIsFocused().assertIsSelected()
+        compose.onNodeWithTag("channel-vtv1").assertIsDisplayed()
+        compose.onNodeWithTag("channel-sport").assertDoesNotExist()
+
+        pressRemoteKey(Key.DirectionUp)
+        pressRemoteKey(Key.DirectionCenter)
+        compose.onNodeWithTag("source-coban66").assertIsFocused().assertIsSelected()
+        compose.onNodeWithTag("channel-sport").assertIsDisplayed()
+        compose.onNodeWithTag("channel-vtv1").assertDoesNotExist()
     }
 
     @Test
@@ -66,7 +99,10 @@ class CatalogScreenTest {
         compose.setContent {
             var query by remember { mutableStateOf("") }
             CttvTheme {
-                CatalogScreen(CatalogState(channels, false), query, { query = it }, {}, {})
+                CatalogScreen(
+                    CatalogState(channels, false), query, { query = it },
+                    onRefresh = {}, onSelect = {}, onSourceSelect = {},
+                )
             }
         }
         assertTrue(
@@ -83,9 +119,14 @@ class CatalogScreenTest {
     fun remoteMovesBetweenChannelsAndEnterSelectsTheFocusedChannel() {
         var selected: Channel? = null
         compose.setContent {
-            CttvTheme { CatalogScreen(CatalogState(channels, false), "", {}, {}, { selected = it }) }
+            CttvTheme {
+                CatalogScreen(
+                    CatalogState(channels, false), "", {},
+                    onRefresh = {}, onSelect = { selected = it }, onSourceSelect = {},
+                )
+            }
         }
-        compose.onNodeWithTag("country-Vietnam").assertIsFocused()
+        compose.onNodeWithTag("source-coban66").assertIsFocused()
         pressRemoteKey(Key.DirectionRight)
         compose.onNodeWithTag("channel-vtv1").assertIsFocused()
         pressRemoteKey(Key.DirectionRight)
@@ -98,7 +139,8 @@ class CatalogScreenTest {
     fun returningFromPlaybackRestoresFocusToTheChannel() {
         compose.setContent {
             CttvTheme {
-                TelevisionScreen(CatalogState(channels.map { it.copy(streams = listOf(Stream(video.url))) }, false)) {}
+                val catalog = channels.map { it.copy(streams = listOf(Stream(video.url))) }
+                TelevisionScreen(CatalogState(catalog, false), onRefresh = {}, onSourceSelect = {})
             }
         }
         compose.onNodeWithTag("channel-vtv1").performClick()
@@ -114,8 +156,10 @@ class CatalogScreenTest {
         val catalog = (channels +
             (1..8).map { Channel("extra-$it", "Extra $it", null, listOf("Vietnam"), emptyList()) })
             .map { it.copy(streams = listOf(Stream(video.url))) }
-        compose.setContent { CttvTheme { TelevisionScreen(CatalogState(catalog, false)) {} } }
-        compose.onNodeWithTag("country-Vietnam").assertIsFocused()
+        compose.setContent {
+            CttvTheme { TelevisionScreen(CatalogState(catalog, false), onRefresh = {}, onSourceSelect = {}) }
+        }
+        compose.onNodeWithTag("source-coban66").assertIsFocused()
         pressRemoteKey(Key.DirectionCenter)
         compose.onNodeWithTag("channel-vtv1").assertIsFocused()
         pressRemoteKey(Key.DirectionRight)
@@ -127,7 +171,7 @@ class CatalogScreenTest {
         pressRemoteKey(Key.DirectionUp)
         compose.onNodeWithTag("channel-vtv1").assertIsFocused()
         pressRemoteKey(Key.DirectionLeft)
-        compose.onNodeWithTag("country-Vietnam").assertIsFocused()
+        compose.onNodeWithTag("source-coban66").assertIsFocused()
         pressRemoteKey(Key.DirectionRight)
         compose.onNodeWithTag("channel-vtv1").assertIsFocused()
         pressRemoteKey(Key.DirectionCenter)

@@ -5,7 +5,7 @@ import java.net.URI
 object M3uParser {
     private val attributes = Regex("""([\w-]+)\s*=\s*"([^"]*)"""")
 
-    fun parse(playlist: String): List<Channel> {
+    fun parse(playlist: String, useTvgIds: Boolean = true): List<Channel> {
         val lines = playlist.removePrefix("\uFEFF").lineSequence().map(String::trim)
         require(lines.firstOrNull { it.isNotEmpty() }?.startsWith("#EXTM3U") == true) {
             "Nguồn trả về không phải playlist M3U."
@@ -43,7 +43,7 @@ object M3uParser {
                 line.isNotEmpty() && !line.startsWith('#') -> {
                     val metadata = info
                     if (metadata != null && name.isNotBlank() && isNetworkUrl(line)) {
-                        val id = metadata["tvg-id"].orEmpty().ifBlank { line }
+                        val id = metadata["tvg-id"]?.takeIf { useTvgIds && it.isNotBlank() } ?: line
                         val countries = metadata["group-title"].orEmpty().split(';')
                             .map(String::trim).filter(String::isNotEmpty).ifEmpty { listOf("Khác") }
                         val stream = Stream(line, headers.toMap())

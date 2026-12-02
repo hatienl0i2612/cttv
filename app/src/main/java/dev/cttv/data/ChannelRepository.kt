@@ -9,7 +9,8 @@ import kotlinx.coroutines.withContext
 
 class ChannelRepository(
     private val cacheFile: File,
-    private val download: () -> String = ::downloadPlaylist,
+    private val source: ChannelSource = ChannelSource.IptvOrg,
+    private val download: () -> String = { downloadPlaylist(source.playlistUrl) },
 ) {
     suspend fun cached(): List<Channel> = withContext(Dispatchers.IO) {
         try {
@@ -38,15 +39,17 @@ class ChannelRepository(
         channels
     }
 
-    private fun parsePlaylist(playlist: String): List<Channel> =
-        M3uParser.parse(playlist).map { it.copy(countries = listOf("Vietnam")) }
+    private fun parsePlaylist(playlist: String): List<Channel> {
+        val channels = M3uParser.parse(playlist, useTvgIds = source.useTvgIds)
+        val country = source.country ?: return channels
+        return channels.map { it.copy(countries = listOf(country)) }
+    }
 
     companion object {
-        const val PLAYLIST_URL = "https://raw.githubusercontent.com/iptv-org/iptv/refs/heads/master/streams/vn.m3u"
         private const val MAX_PLAYLIST_BYTES = 16 * 1024 * 1024
 
-        private fun downloadPlaylist(): String {
-            val connection = URL(PLAYLIST_URL).openConnection() as HttpURLConnection
+        private fun downloadPlaylist(playlistUrl: String): String {
+            val connection = URL(playlistUrl).openConnection() as HttpURLConnection
             connection.connectTimeout = 15_000
             connection.readTimeout = 20_000
             connection.setRequestProperty("User-Agent", "CTTV/0.1.0")

@@ -56,6 +56,24 @@ class ChannelRepositoryTest {
     }
 
     @Test
+    fun `coban66 keeps channels with shared TVG IDs and preserves their groups`() = runTest {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="shared" group-title="KÊNH RADIO TRONG NƯỚC",Domestic radio
+            https://example.com/domestic.m3u8
+            #EXTINF:-1 tvg-id="shared" group-title="KÊNH RADIO NƯỚC NGOÀI",International radio
+            https://example.com/international.m3u8
+        """.trimIndent()
+        val source = ChannelSource.Coban66
+        val file = File(folder.root, source.cacheFileName)
+        val channels = ChannelRepository(file, source) { playlist }.refresh()
+
+        assertEquals(listOf("Domestic radio", "International radio"), channels.map { it.name })
+        assertEquals(listOf("KÊNH RADIO TRONG NƯỚC", "KÊNH RADIO NƯỚC NGOÀI"), channels.map { it.countries.single() })
+        assertEquals(channels, ChannelRepository(file, source) { throw IOException("offline") }.cached())
+    }
+
+    @Test
     fun `invalid server response cannot overwrite a previously working cache`() = runTest {
         val file = folder.newFile("channels-vn.m3u").apply { writeText(validPlaylist) }
         val repository = ChannelRepository(file) { "<html>Error</html>" }
